@@ -1,0 +1,39 @@
+# OS cruft
+.DS_Store
+
+# Python virtualenvs / caches
+.venv/
+tools/.venv/
+__pycache__/
+*.pyc
+
+# Original game data (Mighty No. 9 Steam depot) — copyrighted, not redistributable
+misc/
+
+# Build output, exported/derived game assets, bundled VPKs (contain game data)
+build/
+/dist/
+
+# Android: Gradle/CMake output, local SDK path, downloaded SDL2 source (third_party/SDL2-2.32.8)
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+android/local.properties
+third_party/SDL2-*/
+
+# Local visual references and test captures
+/reference-videos/
+/screenshots/
+/automated-tests/
+
+# Ad-hoc device screenshots/recordings dropped at the project root during testing
+/*.png
+/*.jpg
+/*.jpeg
+/*.mp4
+/*.mov
+
+# Internal working notes
+/TEST.md
+/todo.md

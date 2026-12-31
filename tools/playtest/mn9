@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""mn9 - drive the original MN9Game through mn9shim.dylib.
+Setup: mkdir -p /tmp/mn9play && cp tools/playtest/* /tmp/mn9play/ && cd /tmp/mn9play &&
+  clang -arch x86_64 -O2 -dynamiclib -undefined dynamic_lookup -o mn9shim.dylib shim.c && swiftc -O mn9ctl.swift -o mn9ctl
+  mn9 launch [--app PATH] [W H]
+                            start the game (windowed) with the shim; use your
+                            MN9Game.app or set MN9_GAME_APP for repeated use
+  mn9 cmd LINE [LINE...]    run console lines / !key / !peek on the game thread, print output
+  mn9 key NAME [MS]         tap a key (SDL event, no focus needed)
+  mn9 act EAK [MS]          hold an action key (PressActionKey/ReleaseActionKey)
+  mn9 shot OUT.png [W]      window screenshot (default scaled to 960 wide; W=0 keeps full size)
+  mn9 crop OUT.png X Y W H  window screenshot cropped at full resolution
+"""
+import argparse
+import os, sys, time, subprocess
+
+D = '/tmp/mn9play'
+CMD, OUT = D + '/cmd', D + '/out.txt'
+
+KEYS = {'return': (40, 13), 'enter': (40, 13), 'escape': (41, 27), 'esc': (41, 27), 'backspace': (42, 8),
+        'tab': (43, 9), 'space': (44, 32), 'grave': (53, 96), 'tilde': (53, 96)}
+for i, c in enumerate('abcdefghijklmnopqrstuvwxyz'):
+    KEYS[c] = (4 + i, ord(c))
+for i, c in enumerate('1234567890'):
+    KEYS[c] = (30 + i, ord(c))
+for i in range(12):
+    KEYS['f%d' % (i + 1)] = (58 + i, (1 << 30) | (58 + i))
+for n, sc in (('right', 79), ('left', 80), ('down', 81), ('up', 82), ('lctrl', 224), ('lshift', 225),
+              ('pageup', 75), ('pagedown', 78), ('home', 74), ('end', 77), ('delete', 76)):
+    KEYS[n] = (sc, (1 << 30) | sc)
+
+
+def cmd(lines, timeout=10.0):
+    start = os.path.getsize(OUT) if os.path.exists(OUT) else 0
+    with open(CMD + '.tmp', 'w') as f:
+        f.write('\n'.join(lines) + '\n')
+    os.rename(CMD + '.tmp', CMD)
+    t = time.time()
+    while time.time() - t < timeout:
+        time.sleep(0.03)
+        if not os.path.exists(CMD) and os.path.exists(OUT):
+            with open(OUT, errors='replace') as f:
+                f.seek(start)
+                s = f.read()
+            if '## done' in s:
+                return s.replace('## done\n', '')
+    return '!! timeout (game not polling?)'
+
+
+def window_id():
+    sw = D + '/mn9ctl'
+    return subprocess.run([sw, 'win'], capture_output=True, text=True).stdout.strip()
+
+
+def shot(out, width=960, crop=None):
+    w = window_id()
+    if not w or w == '-1':
+        sys.exit('no window')
+    full = out + '.full.png'
+    subprocess.run(['screencapture', '-x', '-o', '-l', w, full], check=True)
+    if crop:
+        x, y, cw, ch = crop
+        subprocess.run(['sips', '-c', str(ch), str(cw), '--cropOffset', str(y), str(x), full, '--out', out],
+                       capture_output=True, check=True)
+        os.remove(full)
+    elif width:
+        subprocess.run(['sips', '-Z', str(width), full, '--out', out], capture_output=True, check=True)
+        os.remove(full)
+    else:
+        os.rename(full, out)
+    print(out)
+
+
+def launch(a):
+    parser = argparse.ArgumentParser(prog='mn9 launch', usage='%(prog)s [--app PATH] [W H]')
+    parser.add_argument('--app', metavar='PATH', default=os.environ.get('MN9_GAME_APP'),
+                        help='path to MN9Game.app (defaults to MN9_GAME_APP)')
+    parser.add_argument('size', nargs='*', metavar='SIZE', help='window width and height (default: 1920 1080)')
+    args = parser.parse_args(a)
+    if len(args.size) not in (0, 2):
+        parser.error('specify both window width and height, or neither')
+    if not args.app:
+        parser.error('pass --app "/path/to/MN9Game.app" or set MN9_GAME_APP')
+    bundle = os.path.abspath(os.path.expanduser(args.app))
+    app = os.path.join(bundle, 'Contents', 'MacOS', 'MN9Game')
+    if not os.path.isfile(app) or not os.access(app, os.X_OK):
+        parser.error(f'no executable MN9Game found at {app!r}; point --app or MN9_GAME_APP at the game bundle')
+
+    w, h = args.size or ('1920', '1080')
+    for p in (CMD, OUT):
+        if os.path.exists(p):
+            os.remove(p)
+    env = dict(os.environ, DYLD_INSERT_LIBRARIES=D + '/mn9shim.dylib')
+    with open(D + '/game.log', 'w') as log:
+        subprocess.Popen([app, '-windowed', '-ResX=' + w, '-ResY=' + h], env=env, stdout=log, stderr=log,
+                         cwd=os.path.dirname(app), start_new_session=True)
+    print('launched')
+
+
+def main(a):
+    if not a:
+        print(__doc__)
+    elif a[0] == 'launch':
+        launch(a[1:])
+    elif a[0] == 'cmd':
+        print(cmd(a[1:]), end='')
+    elif a[0] == 'key':
+        sc, kc = KEYS[a[1].lower()]
+        ms = int(a[2]) if len(a) > 2 else 80
+        cmd(['!key %d %d 1' % (sc, kc)])
+        time.sleep(ms / 1000)
+        cmd(['!key %d %d 0' % (sc, kc)])
+    elif a[0] == 'act':
+        ms = int(a[2]) if len(a) > 2 else 80
+        eak = a[1] if a[1].startswith('EAK_') else 'EAK_' + a[1]
+        cmd(['PressActionKey ' + eak])
+        time.sleep(ms / 1000)
+        cmd(['ReleaseActionKey ' + eak])
+    elif a[0] == 'ui':
+        ms = int(a[2]) if len(a) > 2 else 300
+        k = 'EBK_' + a[1]
+        cmd(['PressUIKey ' + k, 'PressAddUIKey ' + k])
+        time.sleep(ms / 1000)
+        cmd(['ReleaseUIKey ' + k, 'ReleaseAddUIKey ' + k])
+    elif a[0] == 'pos':
+        out = cmd(['getall MN9Spw09Pawn Location'])
+        print('\n'.join(l for l in out.splitlines() if 'PersistentLevel' in l))
+    elif a[0] == 'tp':
+        # mn9 tp Y Z [X]  (UE Location = cylinder centre, feet + 64); the pawn is respawned with a new name
+        x = a[3] if len(a) > 3 else '0'
+        out = cmd(['getall MN9PlayerController Pawn'])
+        import re
+        m = re.search(r"PersistentLevel\.(\w+)'", out)
+        pawn = m.group(1) if m else 'MN9Spw09Pawn_0'
+        print(cmd(['!setloc %s %s %s %s' % (pawn, x, a[1], a[2])]), end='')
+    elif a[0] == 'shot':
+        shot(a[1], int(a[2]) if len(a) > 2 else 960)
+    elif a[0] == 'crop':
+        shot(a[1], crop=tuple(int(v) for v in a[2:6]))
+    elif a[0] == 'run':
+        # mn9 run "key return; wait 1.5; act MoveRight 800; shot x.png"
+        for step in ' '.join(a[1:]).split(';'):
+            p = step.split()
+            if not p:
+                continue
+            if p[0] == 'wait':
+                time.sleep(float(p[1]))
+            elif p[0] == 'exec':
+                print(cmd([' '.join(p[1:])]), end='')
+            else:
+                main(p)
+    else:
+        print(__doc__)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

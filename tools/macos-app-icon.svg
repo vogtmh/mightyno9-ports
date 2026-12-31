@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="tile" x1="0%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0" stop-color="#2452AE"/>
+      <stop offset="1" stop-color="#081936"/>
+    </linearGradient>
+    <linearGradient id="digit" x1="0%" y1="0%" x2="70%" y2="100%">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#66DAFF"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="184" fill="url(#tile)"/>
+  <rect x="105" y="105" width="814" height="814" rx="179" fill="none" stroke="#A5DFFF" stroke-opacity=".35" stroke-width="10"/>
+  <path fill="url(#digit)" fill-rule="evenodd" d="
+    M 530,234 C 400,234 308,320 308,443 C 308,557 388,630 493,630
+    C 519,630 546,624 570,611 L 450,792 H 588 L 700,600
+    C 734,543 750,494 750,442 C 750,319 660,234 530,234 Z
+    M 529,347 C 588,347 628,388 628,445 C 628,503 588,544 529,544
+    C 470,544 430,503 430,445 C 430,388 470,347 529,347 Z"/>
+</svg>

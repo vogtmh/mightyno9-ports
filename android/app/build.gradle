@@ -1,0 +1,132 @@
+plugins {
+    id 'com.android.application'
+}
+
+/*
+ * The APK itself carries no game data (only the port's own UI art). Like the Vita VPK, the asset
+ * importer adds the exported data as assets/data/ (read through AAssetManager as "app0:data/...")
+ * and re-signs the result: `./gradlew packDebugWithData` does that for development builds.
+ */
+Properties localProperties = new Properties()
+if (rootProject.file('local.properties').exists()) {
+    rootProject.file('local.properties').withInputStream { localProperties.load(it) }
+}
+def buildId = project.findProperty('mn9BuildId')?.toString() ?: ''
+if (buildId && !(buildId ==~ /v[0-9]{8}-[0-9]{4}/)) {
+    throw new GradleException('mn9BuildId must be empty or have the format vYYYYMMDD-HHMM.')
+}
+def versionCodeProperty = project.findProperty('mn9VersionCode')?.toString()
+int apkVersionCode = 1
+if (versionCodeProperty != null) {
+    def versionCodeError = 'mn9VersionCode must be a positive Unix epoch minute (1–2100000000).'
+    if (!(versionCodeProperty ==~ /[0-9]+/) || !versionCodeProperty.isInteger()) {
+        throw new GradleException(versionCodeError)
+    }
+    apkVersionCode = versionCodeProperty.toInteger()
+    if (apkVersionCode < 1 || apkVersionCode > 2100000000) {
+        throw new GradleException(versionCodeError)
+    }
+}
+def assetDir = project.findProperty('mn9AssetDir') ?: ''
+def cargo = localProperties.getProperty('mn9.cargo') ?: project.findProperty('mn9Cargo') ?: 'cargo'
+def importerDir = rootProject.file('../asset-importer')
+def importer = new File(importerDir, 'target/release/mn9-asset-importer')
+def stagedAssets = layout.buildDirectory.dir('generated/mn9assets')
+def stageAssets = tasks.register('stageGameData', Sync) {
+    into stagedAssets
+    from(rootProject.file('../vita-ui/controller-outline-menu.png')) { into 'data/ui' }
+    from(rootProject.file('../vita-ui/anniversary/D1-blade-dash-2048.png')) {
+        into 'data/ui'
+        rename { 'startup-anniversary.png' }
+    }
+}
+
+android {
+    namespace 'org.mn9port.mightyno9'
+    compileSdk 35
+    ndkVersion '28.2.13676358'
+
+    defaultConfig {
+        applicationId 'org.mn9port.mightyno9'
+        minSdk 29
+        targetSdk 35
+        versionCode apkVersionCode
+        versionName(buildId ?: '0.1')
+        externalNativeBuild {
+            cmake {
+                arguments "-DMN9_BUILD_ID=${buildId}"
+            }
+        }
+        ndk {
+            abiFilters(*((project.findProperty('mn9Abis') ?: 'arm64-v8a').split(',')))
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path '../../CMakeLists.txt'
+            version '3.22.1'
+        }
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs = ['src/main/java', '../../third_party/SDL2-2.32.8/android-project/app/src/main/java']
+            assets.srcDirs = [stagedAssets]
+        }
+    }
+
+    androidResources {
+        noCompress += ['bin', 'rgba', 'png']
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.named('preBuild') { dependsOn stageAssets }
+
+def buildImporter = tasks.register('buildAssetImporter', Exec) {
+    workingDir importerDir
+    // A toolchain cargo outside PATH needs its rustc next to it.
+    if (new File(cargo).isAbsolute()) {
+        environment 'PATH', new File(cargo).parent + File.pathSeparator + System.getenv('PATH')
+    }
+    commandLine cargo, 'build', '--release'
+}
+
+['debug', 'release'].each { variant ->
+    def name = variant.capitalize()
+    tasks.register("pack${name}WithData", Exec) {
+        group 'build'
+        description "Builds the ${variant} APK with the exported game data from mn9AssetDir."
+        dependsOn "assemble${name}", buildImporter
+        def base = layout.buildDirectory.file("outputs/apk/${variant}/app-${variant}.apk")
+        def out = layout.buildDirectory.file("outputs/mn9/mightyno9-${variant}.apk")
+        inputs.file base
+        inputs.file importer
+        if (assetDir) {
+            inputs.dir file(assetDir)
+        }
+        outputs.file out
+        doFirst {
+            if (!assetDir) {
+                throw new GradleException('Set mn9AssetDir to the exported data folder.')
+            }
+            out.get().asFile.parentFile.mkdirs()
+        }
+        commandLine importer, 'apk', '--quiet',
+            '--base', base.get().asFile,
+            '--assets', file(assetDir ?: '.'),
+            '--out', out.get().asFile
+    }
+}

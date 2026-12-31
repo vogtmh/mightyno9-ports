@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1160" viewBox="0 0 2000 1160" fill="none">
+  <title>Android touch controls outline</title>
+  <desc>Transparent white-line landscape phone diagram with a fixed directional pad, four face buttons, corner shoulder tabs with dotted top-third touch-zone boundaries, and top-center Select and Start.</desc>
+  <defs>
+    <clipPath id="screen"><rect width="960" height="544" rx="32"/></clipPath>
+    <g id="dpad">
+      <path d="M-20-80H20Q28-80 28-72V-36Q28-28 36-28H72Q80-28 80-20V20Q80 28 72 28H36Q28 28 28 36V72Q28 80 20 80H-20Q-28 80-28 72V36Q-28 28-36 28H-72Q-80 28-80 20V-20Q-80-28-72-28H-36Q-28-28-28-36V-72Q-28-80-20-80Z"/>
+      <path d="M0-62 10-48H-10Z M0 62-10 48H10Z M-62 0-48-10V10Z M62 0 48 10V-10Z" stroke-width="1.1"/>
+      <circle r="12" stroke-width=".9"/>
+      <circle r="2.5" stroke-width=".9"/>
+    </g>
+  </defs>
+  <g stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="8" y="8" width="1984" height="1144" rx="92" stroke-width="3"/>
+    <rect x="40" y="36" width="1920" height="1088" rx="64" stroke-width="2.5"/>
+    <rect x="21" y="510" width="5" height="140" rx="2.5" stroke-width="1.5"/>
+    <circle cx="23.5" cy="484" r="4" stroke-width="1.5"/>
+    <g transform="translate(40 36) scale(2)" stroke-width="1.35" clip-path="url(#screen)">
+      <g stroke-width="1.1" stroke-dasharray=".1 5" opacity=".7">
+        <path d="M0 0H240V181.333H0Z"/>
+        <path d="M720 0H960V181.333H720Z"/>
+      </g>
+      <path d="M196 0V8Q196 16 188 16H0"/>
+      <path d="M764 0V8Q764 16 772 16H960"/>
+      <path d="M384-2V22Q384 30 392 30H458Q466 30 466 22V-2"/>
+      <path d="M494-2V22Q494 30 502 30H568Q576 30 576 22V-2"/>
+      <g fill="#fff" stroke="none" font-family="Arial, Helvetica, sans-serif" font-size="12" text-anchor="middle">
+        <text x="425" y="19">Select</text>
+        <text x="535" y="19">Start</text>
+      </g>
+      <use href="#dpad" transform="translate(135 410)"/>
+      <circle cx="830" cy="480" r="34"/>
+      <circle cx="910" cy="400" r="34"/>
+      <circle cx="750" cy="400" r="34"/>
+      <circle cx="830" cy="320" r="34"/>
+      <g stroke-width="1.5">
+        <path d="M823 489 830 471 837 489 M826 483H834"/>
+        <path d="M904 391V409H911Q918 409 918 404Q918 400 911 400H904 M911 400Q918 400 918 395Q918 391 911 391H904"/>
+        <path d="M743 391 757 409 M757 391 743 409"/>
+        <path d="M823 311 830 320 837 311 M830 320V329"/>
+      </g>
+    </g>
+  </g>
+</svg>
