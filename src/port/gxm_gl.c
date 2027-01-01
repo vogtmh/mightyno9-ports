@@ -387,7 +387,8 @@ static GLuint block_buffer(Block *b) {
 
 /* ---- ring buffer and vita2d pool ---- */
 /* Persistently mapped (GL_EXT_buffer_storage) and split into fenced per-frame regions; otherwise orphaned per frame
-   and filled with glBufferSubData. Mapping per write stalled ~2 ms each on the Adreno 610. */
+   and filled with glBufferSubData (macOS: unsynchronized mapping). Mapping per write stalled ~2 ms each on the
+   Adreno 610. */
 #define RING_FRAMES 3
 #ifndef GL_MAP_PERSISTENT_BIT_EXT
 #define GL_MAP_PERSISTENT_BIT_EXT 0x0040
@@ -480,7 +481,16 @@ static size_t ring_write(const void *data, size_t size) {
         memcpy(g_ring_map + g_ring_pos, data, size);
     } else {
         bind_array_buffer(g_ring);
-        glBufferSubData(GL_ARRAY_BUFFER, (GLintptr)g_ring_pos, (GLsizeiptr)size, data);
+#ifdef __APPLE__
+        /* glBufferSubData between draws stalls on macOS. Unsynchronized is safe: the ring is orphaned before any
+           range is reused. */
+        void *map = size ? glMapBufferRange(GL_ARRAY_BUFFER, (GLintptr)g_ring_pos, (GLsizeiptr)size,
+                                            GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT | GL_MAP_INVALIDATE_RANGE_BIT)
+                         : NULL;
+        if (map) memcpy(map, data, size);
+        if (!map || !glUnmapBuffer(GL_ARRAY_BUFFER))
+#endif
+            glBufferSubData(GL_ARRAY_BUFFER, (GLintptr)g_ring_pos, (GLsizeiptr)size, data);
     }
     g_upload_bytes += size;
     if (g_performance) g_ring_us += sceKernelGetProcessTimeWide() - started;

@@ -17733,7 +17733,7 @@ checkpoint_return:
             character_vertices = 0;
             character_sample_ready = 0;
         }
-        /* The options/files wallpaper is opaque: the world behind it is not drawn. */
+        /* The options/files wallpaper is opaque: the world or title screen behind it is not drawn. */
         const int menu_covers = (paused || title_options) && scene.has_menu && scene.has_wallpaper &&
                                 menu_art_wallpaper(&pause_menu);
         const int card_variant = g_card_test.ready ? g_card_test.variant : CARD_BASE;
@@ -18163,6 +18163,8 @@ checkpoint_return:
         /* UE3 leaves uncovered pixels black; Prison's one sky dome does not reach the K9 shaft */
         if (g_stage == STAGE_PRISON && !city_on) vita2d_set_clear_color(RGBA8(0, 0, 0, 0));
         if (tutorial_boss_outro(&boss)) vita2d_set_clear_color(RGBA8(0, 0, 0, 0));
+        /* The wallpaper leaves the top and bottom two rows open. */
+        if (menu_covers) vita2d_set_clear_color(RGBA8(0, 0, 0, 0));
         vita2d_clear_screen();
         clear_depth_reverse_z(&scene, ctx);
         if (impostor_state) impostor_composite(&scene, ctx, view.matrix, frame, impostor_state);
@@ -19363,7 +19365,7 @@ checkpoint_return:
                 sceGxmSetRegionClip(ctx, SCE_GXM_REGION_CLIP_OUTSIDE, 0, 0, VIEW_W - 1, VIEW_H - 1);
         } else if (at_title && opening.active)
             draw_opening_vita(&scene, ctx, &frontend_textures, &opening, &frontend_metadata);
-        else if (at_title && title_resident) {  /* not resident on the frame a challenge quits to the hub */
+        else if (at_title && title_resident && !menu_covers) {  /* not resident on the frame a challenge quits to the hub */
             draw_title_vita(&scene, ctx, &frontend_textures, &frontend_metadata, (int)(title_time * 60.0f),
                             (int)((title_time - title_select_time) * 60.0f),
                             title_decide_time < 0 ? -1 : (int)((title_time - title_decide_time) * 60.0f),
